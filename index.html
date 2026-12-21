@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+
+<html lang="ko">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>초록빛 단어 조립소</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{
+
+  margin:0;padding:20px;
+
+  font-family:Arial,"Malgun Gothic",sans-serif;
+
+  background:#eaf5e9;color:#24452d;text-align:center
+
+}
+
+.game{
+
+  max-width:520px;margin:auto;padding:22px;
+
+  background:white;border-radius:22px;
+
+  box-shadow:0 5px 20px #0001
+
+}
+
+h1{font-size:25px;color:#287346}
+
+.info{
+
+  display:flex;justify-content:space-around;
+
+  gap:8px;margin:18px 0;flex-wrap:wrap
+
+}
+
+.info div{
+
+  background:#edf6ed;padding:10px 14px;
+
+  border-radius:12px;font-weight:bold
+
+}
+
+.question{
+
+  background:#dff0df;border-radius:15px;
+
+  padding:18px;margin:15px 0
+
+}
+
+#clue{font-size:30px;font-weight:bold;letter-spacing:5px}
+
+#length{margin-top:8px}
+
+.board{
+
+  display:grid;grid-template-columns:repeat(5,1fr);
+
+  gap:8px;margin:20px 0
+
+}
+
+.tile{
+
+  border:0;border-radius:12px;
+
+  background:#e6f2e5;color:#245d35;
+
+  font-size:23px;font-weight:bold;
+
+  aspect-ratio:1;cursor:pointer
+
+}
+
+.tile:disabled{opacity:.35;cursor:default}
+
+.tile:hover{background:#c9e5c8}
+
+.answer{
+
+  min-height:55px;border:2px dashed #8ab88b;
+
+  border-radius:12px;padding:12px;
+
+  font-size:25px;font-weight:bold;letter-spacing:5px
+
+}
+
+button.action{
+
+  border:0;border-radius:12px;padding:12px 20px;
+
+  margin:5px;background:#398653;color:white;
+
+  font-size:16px;font-weight:bold;cursor:pointer
+
+}
+
+button.action.secondary{background:#829b85}
+
+#message{min-height:28px;font-weight:bold;margin:12px}
+
+#start{font-size:19px;padding:15px 30px}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="game">
+
+  <h1>🌱 초록빛 단어 조립소</h1>
+
+  <p>흩어진 글자를 모아 단어를 완성해 보세요!</p>
+
+  <div class="info">
+
+    <div>⏱️ <span id="time">120</span>초</div>
+
+    <div>⭐ 점수 <span id="score">0</span></div>
+
+    <div>❌ 기회 <span id="life">3</span></div>
+
+    <div>단계 <span id="level">1</span></div>
+
+  </div>
+
+  <div class="question">
+
+    <div id="clue">게임을 시작하세요!</div>
+
+    <div id="length">초성을 보고 단어를 만들어 보세요.</div>
+
+  </div>
+
+  <div class="answer" id="answer">선택한 글자</div>
+
+  <div class="board" id="board"></div>
+
+  <button class="action secondary" onclick="undo()">한 글자 지우기</button>
+
+  <button class="action secondary" onclick="resetSelection()">다시 선택</button>
+
+  <button class="action" onclick="checkAnswer()">정답 확인</button>
+
+  <div id="message">시작 버튼을 눌러 주세요!</div>
+
+  <button class="action" id="start" onclick="startGame()">게임 시작</button>
+
+</div>
+
+<script>
+
+const INITIALS = [
+
+'ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ',
+
+'ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'
+
+];
+
+const WORDS = {
+
+  2: [
+
+    '고래','구름','나무','노래','바다','보물',
+
+    '학교','연필','사과','우유','기차','의자',
+
+    '하늘','마음','친구','햇빛','달력','공원',
+
+    '동물','음악','책상','수박','거울','강물',
+
+    '꽃잎','운동','요리','지구','소금','사진',
+
+    '가방','모자','여름','겨울','새벽','저녁'
+
+  ],
+
+  3: [
+
+    '바나나','고구마','개구리','도서관','자전거',
+
+    '무지개','냉장고','텔레비전','운동장','소나무',
+
+    '강아지','고양이','비행기','우체국','선생님',
+
+    '가로수','아침밥','장난감','지우개','축구공',
+
+    '우산꽂이','손가락','달팽이','물고기','도마뱀',
+
+    '종이컵','휴대폰','꽃다발','신호등','기차역'
+
+  ],
+
+  4: [
+
+    '대한민국','자연환경','학교생활','생활용품',
+
+    '국어사전','전자제품','문화유산','우리나라',
+
+    '환경보호','동물농장','과학실험','사회문제',
+
+    '세계지도','가족사진','학교운동','도서대출',
+
+    '우주여행','식물원예','경제활동','안전교육'
+
+  ]
+
+};
+
+const CHO = [
+
+'ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ',
+
+'ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'
+
+];
+
+function getInitials(word){
+
+  return [...word].map(ch=>{
+
+    const code=ch.charCodeAt(0)-44032;
+
+    if(code<0 || code>11171) return '';
+
+    return CHO[Math.floor(code/588)];
+
+  }).join('');
+
+}
+
+let level=2;
+
+let score=0;
+
+let life=3;
+
+let time=120;
+
+let timer=null;
+
+let current=null;
+
+let selected=[];
+
+let running=false;
+
+const $=id=>document.getElementById(id);
+
+function shuffle(arr){
+
+  return [...arr].sort(()=>Math.random()-.5);
+
+}
+
+function makeQuestion(){
+
+  const words=WORDS[level];
+
+  const target=words[Math.floor(Math.random()*words.length)];
+
+  const initials=getInitials(target);
+
+  // 같은 초성과 글자 수를 가진 단어도 정답으로 인정
+
+  const accepted=words.filter(w=>
+
+    w.length===level && getInitials(w)===initials
+
+  );
+
+  current={target,initials,accepted};
+
+  selected=[];
+
+  // 후보 단어의 글자를 글자판에 넣기
+
+  let tiles=[];
+
+  accepted.forEach(w=>[...w].forEach(ch=>tiles.push(ch)));
+
+  // 글자판은 25칸
+
+  tiles=tiles.slice(0,25);
+
+  while(tiles.length<25){
+
+    const random=WORDS[level][
+
+      Math.floor(Math.random()*WORDS[level].length)
+
+    ];
+
+    const chars=[...random];
+
+    tiles.push(chars[Math.floor(Math.random()*chars.length)]);
+
+  }
+
+  tiles=shuffle(tiles);
+
+  $('clue').textContent=initials;
+
+  $('length').textContent=level+'글자 단어를 만들어 보세요!';
+
+  $('answer').textContent='선택한 글자';
+
+  $('board').innerHTML='';
+
+  tiles.forEach((ch,i)=>{
+
+    const btn=document.createElement('button');
+
+    btn.className='tile';
+
+    btn.textContent=ch;
+
+    btn.onclick=()=>selectTile(i,ch,btn);
+
+    $('board').appendChild(btn);
+
+  });
+
+}
+
+function selectTile(i,ch,btn){
+
+  if(!running || selected.length>=level || btn.disabled)return;
+
+  selected.push({i,ch});
+
+  btn.disabled=true;
+
+  $('answer').textContent=selected.map(x=>x.ch).join('');
+
+}
+
+function undo(){
+
+  if(!running || selected.length===0)return;
+
+  const last=selected.pop();
+
+  $('board').children[last.i].disabled=false;
+
+  updateAnswer();
+
+}
+
+function resetSelection(){
+
+  if(!running)return;
+
+  selected.forEach(x=>{
+
+    $('board').children[x.i].disabled=false;
+
+  });
+
+  selected=[];
+
+  updateAnswer();
+
+}
+
+function updateAnswer(){
+
+  $('answer').textContent=selected.length
+
+    ?selected.map(x=>x.ch).join('')
+
+    :'선택한 글자';
+
+}
+
+function checkAnswer(){
+
+  if(!running)return;
+
+  if(selected.length!==level){
+
+    $('message').textContent='글자 수를 맞춰 주세요!';
+
+    return;
+
+  }
+
+  const word=selected.map(x=>x.ch).join('');
+
+  const valid=WORDS[level].includes(word) &&
+
+              getInitials(word)===current.initials &&
+
+              word.length===level;
+
+  if(valid){
+
+    score+=level*10;
+
+    $('score').textContent=score;
+
+    $('message').textContent='🎉 정답입니다! '+word;
+
+    if(score>=100 && level===2) level=3;
+
+    if(score>=250 && level===3) level=4;
+
+    $('level').textContent=level===2?1:level===3?2:3;
+
+    makeQuestion();
+
+  }else{
+
+    life--;
+
+    $('life').textContent=life;
+
+    $('message').textContent='아쉬워요! 다른 단어를 생각해 보세요.';
+
+    resetSelection();
+
+    if(life<=0) endGame();
+
+  }
+
+}
+
+function startGame(){
+
+  clearInterval(timer);
+
+  score=0;life=3;time=120;level=2;running=true;
+
+  $('score').textContent=score;
+
+  $('life').textContent=life;
+
+  $('time').textContent=time;
+
+  $('level').textContent=1;
+
+  $('message').textContent='단어를 만들어 보세요!';
+
+  $('start').style.display='none';
+
+  makeQuestion();
+
+  timer=setInterval(()=>{
+
+    time--;
+
+    $('time').textContent=time;
+
+    if(time<=0)endGame();
+
+  },1000);
+
+}
+
+function endGame(){
+
+  running=false;
+
+  clearInterval(timer);
+
+  $('message').textContent='게임 종료! 최종 점수: '+score+'점';
+
+  $('start').textContent='다시 시작';
+
+  $('start').style.display='inline-block';
+
+}
+
+</script>
+
+</body>
+
+</html>
